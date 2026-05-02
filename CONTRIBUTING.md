@@ -5,8 +5,7 @@ First off, thank you for your interest in improving Z.Grader! We appreciate your
 Because Z.Grader handles academic data and evaluates cybersecurity submissions, it requires a strict approach to security, data privacy, and code quality. Please read this guide carefully before submitting your first contribution.
 
 ## 📜 Code of Conduct
-
-This project and everyone participating in it is governed by basic principles of respect and professionalism. We are committed to providing a welcoming and harassment-free experience for everyone. Please be respectful in all interactions.
+Basic principles of respect and professionalism govern this project and everyone participating in it. We are committed to providing a welcoming and harassment-free experience for everyone. Please be respectful in all interactions.
 
 ## 🛡️ Security Vulnerabilities
 
@@ -14,8 +13,8 @@ This project and everyone participating in it is governed by basic principles of
 
 If you discover a security vulnerability (e.g., a way to bypass the prompt injection sanitization, access other students' data, or execute arbitrary code), please report it responsibly:
 
-1. Email your findings to: `[your-security-email]`
-2. Do not disclose the vulnerability publicly until it has been addressed.
+1. Email your findings to: `pkylite@gmail.com`
+2. Do not disclose the vulnerability publicly until it has been addressed. 
 3. Provide as much detail as possible to help us reproduce and fix the issue.
 
 ## 💻 Development Setup
