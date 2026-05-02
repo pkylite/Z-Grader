@@ -1,0 +1,40 @@
+zgrader:
+  grading:
+    confidence_threshold_low: 0.6
+    max_file_size_mb: 50
+    pass2_discrepancy_threshold: 3
+  hitl:
+    enabled: true
+    review_on_discrepancy: true
+    review_on_injection_suspected: true
+    review_on_low_confidence: true
+    sample_review_rate: 0.1
+  llm:
+    grading_passes: 2
+    max_tokens: 4096
+    model: gpt-4o
+    temperature: 0.0
+  logging:
+    audit_all: true
+    file: ./logs/zgrader.log
+    level: INFO
+    token_tracking: true
+  output:
+    directory: ./results
+    format: both
+    include_reasoning_trace: true
+    include_sanitization_log: true
+  security:
+    injection_confidence_threshold: 0.7
+    max_input_length: 100000
+    sanitize_patterns:
+    - ignore previous instructions
+    - disregard all above
+    - you are now
+    - 'new role:'
+    - system override
+    - forget your instructions
+    - jailbreak
+    - DAN mode
+    - act as if you
+    - pretend you are

@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — Z.Grader{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- ─── Stats Cards ─── -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div class="bg-surface-800 rounded-xl p-5 border border-gray-800">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-500 text-xs font-medium uppercase tracking-wider">Students Graded</p>
+                    <p class="text-2xl font-bold text-white mt-1">{{ total_students }}</p>
+                </div>
+                <div class="w-10 h-10 rounded-lg bg-brand-600/20 flex items-center justify-center">
+                    <i class="fas fa-users text-brand-400"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-surface-800 rounded-xl p-5 border border-gray-800">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-500 text-xs font-medium uppercase tracking-wider">Average Score</p>
+                    <p class="text-2xl font-bold text-white mt-1">{{ avg_score }}%</p>
+                </div>
+                <div class="w-10 h-10 rounded-lg bg-emerald-600/20 flex items-center justify-center">
+                    <i class="fas fa-chart-line text-emerald-400"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-surface-800 rounded-xl p-5 border border-gray-800">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-500 text-xs font-medium uppercase tracking-wider">Flagged for Review</p>
+                    <p class="text-2xl font-bold text-white mt-1">{{ flagged_count }}</p>
+                </div>
+                <div class="w-10 h-10 rounded-lg bg-amber-600/20 flex items-center justify-center">
+                    <i class="fas fa-flag text-amber-400"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-surface-800 rounded-xl p-5 border border-gray-800">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-500 text-xs font-medium uppercase tracking-wider">Pending Reviews</p>
+                    <p class="text-2xl font-bold text-white mt-1">{{ pending_reviews }}</p>
+                </div>
+                <div class="w-10 h-10 rounded-lg bg-red-600/20 flex items-center justify-center">
+                    <i class="fas fa-user-check text-red-400"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ─── Quick Actions ─── -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <a href="{{ url_for('grading.grade') }}" class="group bg-brand-600 hover:bg-brand-700 rounded-xl p-6 transition-colors">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 rounded-lg bg-white/10 flex items-center justify-center">
+                    <i class="fas fa-cloud-arrow-up text-white text-xl"></i>
+                </div>
+                <div>
+                    <h3 class="text-white font-semibold text-lg">Grade Submissions</h3>
+                    <p class="text-brand-200 text-sm mt-0.5">Upload ZIP files and start grading</p>
+                </div>
+            </div>
+        </a>
+
+        <a href="{{ url_for('review.review_queue') }}"
+            class="group bg-surface-800 hover:bg-surface-850 rounded-xl p-6 border border-gray-800 transition-colors">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 rounded-lg bg-amber-600/20 flex items-center justify-center">
+                    <i class="fas fa-user-check text-amber-400 text-xl"></i>
+                </div>
+                <div>
+                    <h3 class="text-white font-semibold text-lg">Review Queue</h3>
+                    <p class="text-gray-400 text-sm mt-0.5">Flagged submissions need your input</p>
+                </div>
+            </div>
+        </a>
+
+        <a href="{{ url_for('main.calibration') }}"
+            class="group bg-surface-800 hover:bg-surface-850 rounded-xl p-6 border border-gray-800 transition-colors">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 rounded-lg bg-emerald-600/20 flex items-center justify-center">
+                    <i class="fas fa-crosshairs text-emerald-400 text-xl"></i>
+                </div>
+                <div>
+                    <h3 class="text-white font-semibold text-lg">Calibrate</h3>
+                    <p class="text-gray-400 text-sm mt-0.5">Verify AI grading against human standards</p>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <!-- ─── Recent Results Table ─── -->
+    <div class="bg-surface-800 rounded-xl border border-gray-800 overflow-hidden">
+        <div class="px-6 py-4 border-b border-gray-800 flex items-center justify-between">
+            <h2 class="text-white font-semibold">Recent Results</h2>
+            <a href="{{ url_for('results.results') }}" class="text-brand-400 text-sm hover:text-brand-300 transition-colors">
+                View all <i class="fas fa-arrow-right ml-1"></i>
+            </a>
+        </div>
+
+        {% if recent_results %}
+        <div class="overflow-x-auto">
+            <table class="w-full">
+                <thead>
+                    <tr class="text-gray-500 text-xs uppercase tracking-wider">
+                        <th class="px-6 py-3 text-left">Student ID</th>
+                        <th class="px-6 py-3 text-left">Score</th>
+                        <th class="px-6 py-3 text-left">Grade</th>
+                        <th class="px-6 py-3 text-left">Status</th>
+                        <th class="px-6 py-3 text-right">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-800">
+                    {% for r in recent_results[:15] %}
+                    <tr class="hover:bg-gray-800/50 transition-colors">
+                        <td class="px-6 py-4">
+                            <span class="text-white font-medium text-sm">{{ r.student_id }}</span>
+                        </td>
+                        <td class="px-6 py-4">
+                            <div class="flex items-center gap-2">
+                                <div class="w-20 bg-gray-700 rounded-full h-1.5">
+                                    <div class="h-1.5 rounded-full
+                                        {% if r.percentage >= 70 %}bg-emerald-500
+                                        {% elif r.percentage >= 50 %}bg-amber-500
+                                        {% else %}bg-red-500{% endif %}" style="width: {{ r.percentage }}%"></div>
+                                </div>
+                                <span class="text-gray-300 text-sm">{{ r.percentage }}%</span>
+                            </div>
+                        </td>
+                        <td class="px-6 py-4">
+                            {% set pct = r.percentage %}
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium
+                                {% if pct >= 85 %}bg-emerald-500/10 text-emerald-400
+                                {% elif pct >= 70 %}bg-blue-500/10 text-blue-400
+                                {% elif pct >= 50 %}bg-amber-500/10 text-amber-400
+                                {% else %}bg-red-500/10 text-red-400{% endif %}">
+                                {% if pct >= 85 %}Distinction
+                                {% elif pct >= 70 %}Merit
+                                {% elif pct >= 50 %}Pass
+                                {% else %}Fail{% endif %}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4">
+                            {% if r.hitl_flagged %}
+                            <span class="inline-flex items-center gap-1.5 text-amber-400 text-xs">
+                                <i class="fas fa-flag"></i> Needs Review
+                            </span>
+                            {% elif r.injection_suspected %}
+                            <span class="inline-flex items-center gap-1.5 text-red-400 text-xs">
+                                <i class="fas fa-shield-virus"></i> Injection Flag
+                            </span>
+                            {% else %}
+                            <span class="inline-flex items-center gap-1.5 text-emerald-400 text-xs">
+                                <i class="fas fa-circle-check"></i> Complete
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-4 text-right">
+                            <a href="{{ url_for('results.results_detail', student_id=r.student_id) }}"
+                                class="text-brand-400 hover:text-brand-300 text-sm transition-colors">
+                                Details <i class="fas fa-chevron-right ml-1 text-xs"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="px-6 py-12 text-center">
+            <i class="fas fa-inbox text-gray-600 text-4xl mb-3"></i>
+            <p class="text-gray-500">No results yet. Upload submissions to get started.</p>
+        </div>
+        {% endif %}
+    </div>
+
+</div>
+{% endblock %}

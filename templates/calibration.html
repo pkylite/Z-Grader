@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block title %}Calibration — Z.Grader{% endblock %}
+{% block page_title %}Calibration{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <div class="flex items-center justify-between">
+        <div>
+            <h2 class="text-white font-semibold text-lg">AI Grading Calibration</h2>
+            <p class="text-gray-500 text-sm mt-1">
+                Compare AI grading against human-graded exemplars to measure accuracy and detect bias
+            </p>
+        </div>
+        <form method="POST">
+            <button type="submit"
+                class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition-colors flex items-center gap-2">
+                <i class="fas fa-play"></i> Run Calibration
+            </button>
+        </form>
+    </div>
+
+    {% if report %}
+    <div class="space-y-4">
+        <!-- Metrics -->
+        <div class="grid grid-cols-4 gap-4">
+            <div class="bg-surface-800 rounded-xl p-5 border border-gray-800">
+                <p class="text-gray-500 text-xs uppercase tracking-wider">Exemplars Tested</p>
+                <p class="text-2xl font-bold text-white mt-1">{{ report.total_exemplars }}</p>
+            </div>
+            <div class="bg-surface-800 rounded-xl p-5 border border-gray-800">
+                <p class="text-gray-500 text-xs uppercase tracking-wider">Mean Difference</p>
+                <p class="text-2xl font-bold
+                    {% if report.mean_difference|abs <= 2 %}text-emerald-400
+                    {% elif report.mean_difference|abs <= 5 %}text-amber-400
+                    {% else %}text-red-400{% endif %} mt-1">
+                    {{ report.mean_difference|abs }} pts
+                </p>
+            </div>
+            <div class="bg-surface-800 rounded-xl p-5 border border-gray-800">
+                <p class="text-gray-500 text-xs uppercase tracking-wider">Systematic Bias</p>
+                <p class="text-lg font-bold
+                    {% if report.systematic_bias == 'over-scoring' %}text-amber-400
+                    {% else %}text-red-400{% endif %} mt-1">
+                    {{ report.systematic_bias|replace('-', ' ')|title }}
+                </p>
+                <p class="text-gray-500 text-xs">~{{ report.bias_magnitude_pct }}%</p>
+            </div>
+            <div class="bg-surface-800 rounded-xl p-5 border border-gray-800">
+                <p class="text-gray-500 text-xs uppercase tracking-wider">Max Error</p>
+                <p class="text-2xl font-bold text-white mt-1">{{ report.max_difference }} pts</p>
+            </div>
+        </div>
+
+        <!-- Per Quality Breakdown -->
+        {% if report.per_quality %}
+        <div class="bg-surface-800 rounded-xl border border-gray-800 p-6">
+            <h3 class="text-white font-semibold mb-4">Bias by Submission Quality</h3>
+            <div class="space-y-3">
+                {% for quality, data in report.per_quality.items() %}
+                <div class="flex items-center justify-between py-2">
+                    <div class="flex items-center gap-3">
+                        <div class="w-3 h-3 rounded-full
+                            {% if quality == 'EXCELLENT' %}bg-emerald-500
+                            {% elif quality == 'AVERAGE' %}bg-amber-500
+                            {% else %}bg-red-500{% endif %}"></div>
+                        <span class="text-white text-sm font-medium">{{ quality }}</span>
+                        <span class="text-gray-500 text-xs">({{ data.count }} exemplars)</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-gray-300 text-sm">
+                            Mean diff: {{ data.mean_difference|abs }} pts
+                            {% if data.mean_difference > 0 %}(over){% else %}(under){% endif %}
+                        </span>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Warning -->
+        {% if report.bias_magnitude_pct > 10 %}
+        <div class="bg-amber-500/5 border border-amber-500/20 rounded-xl p-5">
+            <div class="flex items-start gap-3">
+                <i class="fas fa-triangle-exclamation text-amber-400 mt-0.5"></i>
+                <div>
+                    <p class="text-amber-400 font-medium text-sm">Significant bias detected</p>
+                    <p class="text-gray-400 text-sm mt-1">
+                        The AI tends to {{ report.systematic_bias }} by approximately {{ report.bias_magnitude_pct }}%.
+                        Consider adding more calibration exemplars or adjusting the rubric criteria to be more specific.
+                    </p>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    {% else %}
+    <div class="bg-surface-800 rounded-xl border border-gray-800 p-12 text-center">
+        <i class="fas fa-crosshairs text-gray-600 text-4xl mb-3"></i>
+        <p class="text-gray-500">No calibration data yet. Upload exemplars in Exam Setup, then run calibration.</p>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}

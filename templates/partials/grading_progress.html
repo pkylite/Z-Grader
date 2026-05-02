@@ -1,0 +1,44 @@
+<!-- This partial is polled by HTMX every 2 seconds during grading -->
+<div class="space-y-3">
+    {% if job.status == 'grading' %}
+    <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <div class="w-3 h-3 bg-brand-500 rounded-full animate-pulse"></div>
+            <span class="text-white font-medium text-sm">Grading in progress...</span>
+        </div>
+        <span class="text-gray-400 text-sm">
+            {% if job.total %}{{ job.completed }}/{{ job.total }} students{% endif %}
+        </span>
+    </div>
+    <div class="w-full bg-gray-700 rounded-full h-2">
+        <div class="bg-brand-500 h-2 rounded-full transition-all duration-500" style="width: {{ job.progress }}%"></div>
+    </div>
+    <p class="text-gray-500 text-xs">Started: {{ job.started }}</p>
+
+    {% elif job.status == 'complete' %}
+    <div class="flex items-center gap-3 text-emerald-400">
+        <i class="fas fa-circle-check text-lg"></i>
+        <span class="font-medium">Grading complete!</span>
+    </div>
+    <div class="mt-3 flex gap-3">
+        <a href="{{ url_for('results.results') }}"
+            class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition-colors">
+            View Results
+        </a>
+        {% if job.similarity %}
+        <a href="{{ url_for('main.plagiarism') }}"
+            class="px-4 py-2 bg-surface-850 hover:bg-gray-700 text-gray-300 text-sm font-medium rounded-lg border border-gray-700 transition-colors">
+            Plagiarism Report
+        </a>
+        {% endif %}
+    </div>
+
+    {% elif job.status == 'error' %}
+    <div class="flex items-center gap-3 text-red-400">
+        <i class="fas fa-circle-xmark text-lg"></i>
+        <span class="font-medium">Grading failed</span>
+    </div>
+    <p class="text-red-400/70 text-sm mt-1">{{ job.error }}</p>
+
+    {% endif %}
+</div>

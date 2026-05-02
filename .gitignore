@@ -1,0 +1,49 @@
+# ═══════════════════════════════════════════
+# Z.Grader — NEVER commit these files
+# ═══════════════════════════════════════════
+
+# Student data (CRITICAL: contains PII)
+uploads/
+results/
+logs/
+hitl/
+
+# Configuration with secrets
+.env
+.env.*
+*.key
+*.pem
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+venv/
+.venv/
+env/
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Database
+*.db
+*.sqlite3
+
+# Temp files
+*.tmp
+*.bak
+*.log
+
+# Calibration corrections log (contains student data)
+logs/corrections.json

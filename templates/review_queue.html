@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}Review Queue — Z.Grader{% endblock %}
+{% block page_title %}Review Queue{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <div class="flex items-center justify-between">
+        <div>
+            <h2 class="text-white font-semibold text-lg">Flagged for Human Review</h2>
+            <p class="text-gray-500 text-sm mt-1">
+                {{ pending_reviews|length }} item(s) need your attention
+            </p>
+        </div>
+    </div>
+
+    {% if pending_reviews %}
+    <div class="space-y-3">
+        {% for item in pending_reviews %}
+        <div class="bg-surface-800 rounded-xl border border-gray-800 p-5 flex items-center justify-between
+            {% if item.severity == 'CRITICAL' %}border-red-500/30
+            {% elif item.severity == 'HIGH' %}border-amber-500/30{% endif %}">
+
+            <div class="flex items-center gap-4">
+                <div class="w-10 h-10 rounded-lg flex items-center justify-center
+                    {% if item.severity == 'CRITICAL' %}bg-red-600/20
+                    {% elif item.severity == 'HIGH' %}bg-amber-600/20
+                    {% else %}bg-gray-700{% endif %}">
+                    {% if item.severity == 'CRITICAL' %}
+                    <i class="fas fa-shield-virus text-red-400"></i>
+                    {% elif item.severity == 'HIGH' %}
+                    <i class="fas fa-exclamation text-amber-400"></i>
+                    {% else %}
+                    <i class="fas fa-flag text-gray-400"></i>
+                    {% endif %}
+                </div>
+                <div>
+                    <p class="text-white font-medium">{{ item.student_id }}</p>
+                    <p class="text-gray-500 text-xs mt-0.5">{{ item.reason }}</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <span class="text-xs font-medium px-2 py-0.5 rounded
+                    {% if item.severity == 'CRITICAL' %}bg-red-500/10 text-red-400
+                    {% elif item.severity == 'HIGH' %}bg-amber-500/10 text-amber-400
+                    {% else %}bg-gray-700 text-gray-400{% endif %}">
+                    {{ item.severity }}
+                </span>
+                <a href="{{ url_for('review.review_action', student_id=item.student_id) }}"
+                    class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition-colors">
+                    Review
+                </a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    {% else %}
+    <div class="bg-surface-800 rounded-xl border border-gray-800 p-12 text-center">
+        <i class="fas fa-check-double text-emerald-400 text-4xl mb-3"></i>
+        <p class="text-gray-400">Nothing needs review right now. Great job!</p>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}

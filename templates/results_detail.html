@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+
+{% block title %}{{ result.student_id }} — Z.Grader{% endblock %}
+{% block page_title %}Results: {{ result.student_id }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6" x-data="{ expandedTask: null }">
+
+    <!-- ─── Summary Header ─── -->
+    <div class="bg-surface-800 rounded-xl border border-gray-800 p-6">
+        <div class="flex items-start justify-between">
+            <div>
+                <h2 class="text-white text-2xl font-bold">{{ result.student_id }}</h2>
+                <p class="text-gray-500 text-sm mt-1">
+                    {% if result.processing_errors %}
+                    <span class="text-amber-400"><i class="fas fa-exclamation-triangle mr-1"></i>{{
+                        result.processing_errors|length }} processing issue(s)</span>
+                    {% else %}
+                    <span class="text-emerald-400"><i class="fas fa-check mr-1"></i>Processed without errors</span>
+                    {% endif %}
+                </p>
+            </div>
+            <div class="text-right">
+                <p class="text-4xl font-bold
+                    {% if result.percentage >= 70 %}text-emerald-400
+                    {% elif result.percentage >= 50 %}text-amber-400
+                    {% else %}text-red-400{% endif %}">
+                    {{ result.percentage }}%
+                </p>
+                <p class="text-gray-400 text-sm">{{ result.total_marks }} / {{ rubric.total_marks|default(100) }}</p>
+            </div>
+        </div>
+
+        <!-- Status Badges -->
+        <div class="flex gap-2 mt-4">
+            {% if result.hitl_flagged %}
+            <span
+                class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                <i class="fas fa-flag"></i> Flagged for Review
+            </span>
+            {% endif %}
+            {% if result.injection_suspected %}
+            <span
+                class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-red-500/10 text-red-400 border border-red-500/20">
+                <i class="fas fa-shield-virus"></i> Injection Suspected
+            </span>
+            {% endif %}
+        </div>
+
+        <!-- Overall Feedback -->
+        <div class="mt-4 p-4 bg-surface-850 rounded-lg border border-gray-800">
+            <p class="text-gray-300 text-sm leading-relaxed">{{ result.overall_feedback }}</p>
+        </div>
+    </div>
+
+    <!-- ─── Task Score Cards ─── -->
+    {% for ts in result.task_scores %}
+    <div class="bg-surface-800 rounded-xl border border-gray-800 overflow-hidden">
+        <!-- Task Header (click to expand) -->
+        <button @click="expandedTask = expandedTask === '{{ ts.task_id }}' ? null : '{{ ts.task_id }}'"
+            class="w-full px-6 py-4 flex items-center justify-between hover:bg-gray-800/50 transition-colors text-left">
+            <div class="flex items-center gap-4">
+                <div class="w-10 h-10 rounded-lg flex items-center justify-center text-sm font-bold
+                    {% if ts.awarded_points / ts.max_points >= 0.8 %}bg-emerald-600/20 text-emerald-400
+                    {% elif ts.awarded_points / ts.max_points >= 0.5 %}bg-amber-600/20 text-amber-400
+                    {% else %}bg-red-600/20 text-red-400{% endif %}">
+                    {{ ts.awarded_points }}/{{ ts.max_points }}
+                </div>
+                <div>
+                    <h3 class="text-white font-medium">{{ ts.task_id }}</h3>
+                    <p class="text-gray-500 text-xs mt-0.5">
+                        Confidence: {{ "%.0f"|format(ts.confidence * 100) }}%
+                        {% if ts.hitl_flag %} · <span class="text-amber-400">Needs Review</span>{% endif %}
+                    </p>
+                </div>
+            </div>
+            <i class="fas fa-chevron-down text-gray-500 transition-transform"
+                :class="expandedTask === '{{ ts.task_id }}' ? 'rotate-180' : ''"></i>
+        </button>
+
+        <!-- Expandable Detail -->
+        <div x-show="expandedTask === '{{ ts.task_id }}'" x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="opacity-0 -translate-y-1" x-transition:enter-end="opacity-100 translate-y-0"
+            class="border-t border-gray-800">
+
+            <!-- Feedback -->
+            <div class="px-6 py-4 bg-surface-850">
+                <p class="text-gray-300 text-sm leading-relaxed whitespace-pre-line">{{ ts.feedback }}</p>
+            </div>
+
+            <!-- Reasoning Trace (if available) -->
+            {% if result.reasoning_trace %}
+            <div class="px-6 py-4 border-t border-gray-800">
+                <h4 class="text-gray-400 text-xs font-medium uppercase tracking-wider mb-3">
+                    Detailed Reasoning
+                </h4>
+                {% for rt in result.reasoning_trace %}
+                {% if rt.task_id == ts.task_id %}
+                <div class="mb-4 last:mb-0">
+                    <div class="flex items-center gap-2 mb-1">
+                        <span class="text-brand-400 text-xs font-medium">{{ rt.criterion_id }}</span>
+                        <span class="text-gray-600">·</span>
+                        <span class="text-gray-300 text-xs">{{ rt.pass1_score }} → {{ rt.final_score }} pts</span>
+                        {% if rt.pass2_adjustment != 0 %}
+                        <span class="text-amber-400 text-xs">[Reviewer: {{ rt.pass2_adjustment }}]</span>
+                        {% endif %}
+                    </div>
+                    <p class="text-gray-400 text-xs leading-relaxed">{{ rt.pass1_reasoning }}</p>
+                    {% if rt.pass2_reasoning %}
+                    <p class="text-amber-400/70 text-xs mt-1 italic">Reviewer: {{ rt.pass2_reasoning }}</p>
+                    {% endif %}
+                </div>
+                {% endif %}
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+
+</div>
+{% endblock %}

@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+
+{% block title %}Results — Z.Grader{% endblock %}
+{% block page_title %}Grading Results{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Header -->
+    <div class="flex items-center justify-between">
+        <div>
+            <h2 class="text-white font-semibold text-lg">All Grading Results</h2>
+            <p class="text-gray-500 text-sm mt-1">{{ results|length }} student(s) graded</p>
+        </div>
+        <div class="flex gap-3">
+            <a href="{{ url_for('results.export_csv') }}"
+                class="px-4 py-2.5 bg-surface-800 hover:bg-gray-700 text-gray-300 text-sm font-medium rounded-lg border border-gray-700 transition-colors flex items-center gap-2">
+                <i class="fas fa-file-csv"></i> Export CSV
+            </a>
+        </div>
+    </div>
+
+    {% if results %}
+    <!-- Summary Stats -->
+    <div class="grid grid-cols-4 gap-4">
+        {% set ns = namespace(total=0, distinction=0, merit=0, pass=0, fail=0) %}
+        {% for r in results %}
+        {% set ns.total = ns.total + r.percentage %}
+        {% if r.percentage >= 85 %}
+        {% set ns.distinction = ns.distinction + 1 %}
+        {% elif r.percentage >= 70 %}
+        {% set ns.merit = ns.merit + 1 %}
+        {% elif r.percentage >= 50 %}
+        {% set ns.pass = ns.pass + 1 %}
+        {% else %}
+        {% set ns.fail = ns.fail + 1 %}
+        {% endif %}
+        {% endfor %}
+
+        <div class="bg-surface-800 rounded-xl p-5 border border-gray-800">
+            <p class="text-gray-500 text-xs uppercase tracking-wider">Average</p>
+            <p class="text-2xl font-bold text-white mt-1">
+                {{ (ns.total / results|length)|round(1) if results|length > 0 else 0 }}%
+            </p>
+        </div>
+        <div class="bg-surface-800 rounded-xl p-5 border border-gray-800">
+            <p class="text-gray-500 text-xs uppercase tracking-wider">Distinction</p>
+            <p class="text-2xl font-bold text-emerald-400 mt-1">{{ ns.distinction }}</p>
+        </div>
+        <div class="bg-surface-800 rounded-xl p-5 border border-gray-800">
+            <p class="text-gray-500 text-xs uppercase tracking-wider">Merit / Pass</p>
+            <p class="text-2xl font-bold text-amber-400 mt-1">{{ ns.merit }} / {{ ns.pass }}</p>
+        </div>
+        <div class="bg-surface-800 rounded-xl p-5 border border-gray-800">
+            <p class="text-gray-500 text-xs uppercase tracking-wider">Fail</p>
+            <p class="text-2xl font-bold text-red-400 mt-1">{{ ns.fail }}</p>
+        </div>
+    </div>
+
+    <!-- Results Table -->
+    <div class="bg-surface-800 rounded-xl border border-gray-800 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full">
+                <thead>
+                    <tr class="text-gray-500 text-xs uppercase tracking-wider border-b border-gray-800">
+                        <th class="px-6 py-3 text-left">#</th>
+                        <th class="px-6 py-3 text-left">Student ID</th>
+                        <th class="px-6 py-3 text-left">Score</th>
+                        <th class="px-6 py-3 text-left">Grade</th>
+                        <th class="px-6 py-3 text-left">Status</th>
+                        <th class="px-6 py-3 text-right">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-800">
+                    {% for r in results %}
+                    <tr class="hover:bg-gray-800/50 transition-colors">
+                        <td class="px-6 py-4 text-gray-500 text-sm">{{ loop.index }}</td>
+                        <td class="px-6 py-4">
+                            <span class="text-white font-medium text-sm">{{ r.student_id }}</span>
+                        </td>
+                        <td class="px-6 py-4">
+                            <div class="flex items-center gap-2">
+                                <div class="w-24 bg-gray-700 rounded-full h-1.5">
+                                    <div class="h-1.5 rounded-full
+                                        {% if r.percentage >= 70 %}bg-emerald-500
+                                        {% elif r.percentage >= 50 %}bg-amber-500
+                                        {% else %}bg-red-500{% endif %}" style="width: {{ r.percentage }}%"></div>
+                                </div>
+                                <span class="text-gray-300 text-sm font-medium">{{ r.percentage }}%</span>
+                                <span class="text-gray-600 text-xs">({{ r.total_marks }}/{{ r.total_marks + (100 -
+                                    r.percentage * r.total_marks / r.percentage)|round(0)|int if r.percentage > 0 else
+                                    100 }})</span>
+                            </div>
+                        </td>
+                        <td class="px-6 py-4">
+                            {% set pct = r.percentage %}
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium
+                                {% if pct >= 85 %}bg-emerald-500/10 text-emerald-400
+                                {% elif pct >= 70 %}bg-blue-500/10 text-blue-400
+                                {% elif pct >= 50 %}bg-amber-500/10 text-amber-400
+                                {% else %}bg-red-500/10 text-red-400{% endif %}">
+                                {% if pct >= 85 %}Distinction
+                                {% elif pct >= 70 %}Merit
+                                {% elif pct >= 50 %}Pass
+                                {% else %}Fail{% endif %}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4">
+                            {% if r.hitl_flagged %}
+                            <span class="inline-flex items-center gap-1.5 text-amber-400 text-xs">
+                                <i class="fas fa-flag"></i> Review
+                            </span>
+                            {% elif r.injection_suspected %}
+                            <span class="inline-flex items-center gap-1.5 text-red-400 text-xs">
+                                <i class="fas fa-shield-virus"></i> Injection
+                            </span>
+                            {% else %}
+                            <span class="inline-flex items-center gap-1.5 text-emerald-400 text-xs">
+                                <i class="fas fa-circle-check"></i> Complete
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-4 text-right">
+                            <a href="{{ url_for('results.results_detail', student_id=r.student_id) }}"
+                                class="text-brand-400 hover:text-brand-300 text-sm transition-colors">
+                                Details <i class="fas fa-chevron-right ml-1 text-xs"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Per-Task Breakdown Chart -->
+    <div class="bg-surface-800 rounded-xl border border-gray-800 p-6">
+        <h3 class="text-white font-semibold mb-4">Per-Task Score Distribution</h3>
+        <div class="space-y-3">
+            {% for r in results %}
+            <div class="flex items-center gap-4 py-2">
+                <span class="text-gray-400 text-xs w-36 truncate" title="{{ r.student_id }}">{{ r.student_id }}</span>
+                <div class="flex-1 flex gap-1">
+                    {% for ts in r.task_scores %}
+                    {% set task_pct = (ts.awarded_points / ts.max_points * 100) if ts.max_points > 0 else 0 %}
+                    <div class="flex-1 bg-gray-700 rounded h-6 relative overflow-hidden"
+                        title="{{ ts.task_id }}: {{ ts.awarded_points }}/{{ ts.max_points }}">
+                        <div class="h-full rounded
+                            {% if task_pct >= 80 %}bg-emerald-500
+                            {% elif task_pct >= 50 %}bg-amber-500
+                            {% else %}bg-red-500{% endif %}" style="width: {{ task_pct }}%"></div>
+                        <span
+                            class="absolute inset-0 flex items-center justify-center text-[10px] text-white font-medium">
+                            {{ ts.task_id }}
+                        </span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    {% else %}
+    <div class="bg-surface-800 rounded-xl border border-gray-800 p-12 text-center">
+        <i class="fas fa-inbox text-gray-600 text-4xl mb-3"></i>
+        <p class="text-gray-500">No results yet. Upload and grade submissions first.</p>
+        <a href="{{ url_for('grading.grade') }}"
+            class="inline-flex items-center gap-2 mt-4 px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition-colors">
+            <i class="fas fa-upload"></i> Go to Grading
+        </a>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}

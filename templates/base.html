@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-gray-950">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Z.Grader{% endblock %}</title>
+
+    <!-- Tailwind CSS (CDN, no build step) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            400: '#818cf8',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            900: '#312e81',
+                        },
+                        surface: {
+                            800: '#1e1e2e',
+                            850: '#181825',
+                            900: '#11111b',
+                            950: '#0a0a12',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- HTMX (AJAX from HTML attributes) -->
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+
+    <!-- Alpine.js (small interactive components) -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/custom.css') }}">
+
+    {% block head %}{% endblock %}
+</head>
+
+<body class="h-full flex" x-data="{ sidebarOpen: true }">
+
+    <!-- ═══════════════ SIDEBAR ═══════════════ -->
+    <aside :class="sidebarOpen ? 'w-64' : 'w-20'"
+        class="bg-surface-900 border-r border-gray-800 flex flex-col transition-all duration-300 shrink-0">
+        <!-- Logo -->
+        <div class="h-16 flex items-center px-4 border-b border-gray-800">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-brand-600 flex items-center justify-center">
+                    <i class="fas fa-shield-halved text-white text-sm"></i>
+                </div>
+                <span x-show="sidebarOpen" x-transition
+                    class="text-white font-bold text-lg tracking-tight">Z.Grader</span>
+            </div>
+        </div>
+
+        <!-- Navigation -->
+        <nav class="flex-1 py-4 space-y-1 px-3 overflow-y-auto">
+            {% set nav_items = [
+            ('main.dashboard', 'fa-gauge-high', 'Dashboard'),
+            ('main.exam_setup', 'fa-clipboard-list', 'Exam Setup'),
+            ('grading.grade', 'fa-upload', 'Grade'),
+            ('results.results', 'fa-chart-bar', 'Results'),
+            ('review.review_queue', 'fa-user-check', 'Review Queue'),
+            ('main.calibration', 'fa-crosshairs', 'Calibration'),
+            ('main.plagiarism', 'fa-fingerprint', 'Plagiarism'),
+            ('main.settings', 'fa-gear', 'Settings'),
+            ] %}
+            {% for route, icon, label in nav_items %}
+            <a href="{{ url_for(route) }}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors
+                                    {% if request.endpoint == route %}
+                                        bg-brand-600/20 text-brand-400
+                                    {% else %}
+                                        text-gray-400 hover:text-white hover:bg-gray-800
+                                    {% endif %}">
+                <i class="fas {{ icon }} w-5 text-center"></i>
+                <span x-show="sidebarOpen" x-transition class="truncate">{{ label }}</span>
+            </a>
+            {% endfor %}
+        </nav>
+
+        <!-- Collapse Toggle -->
+        <div class="p-3 border-t border-gray-800">
+            <button @click="sidebarOpen = !sidebarOpen"
+                class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-gray-500 hover:text-white hover:bg-gray-800 transition-colors text-sm">
+                <i class="fas fa-angles-left" :class="sidebarOpen ? '' : 'rotate-180'"></i>
+                <span x-show="sidebarOpen" x-transition>Collapse</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- ═══════════════ MAIN CONTENT ═══════════════ -->
+    <div class="flex-1 flex flex-col overflow-hidden">
+        <!-- Top Bar -->
+        <header
+            class="h-16 bg-surface-900/80 backdrop-blur border-b border-gray-800 flex items-center justify-between px-6">
+            <h1 class="text-white font-semibold text-lg">{% block page_title %}Dashboard{% endblock %}</h1>
+            <div class="flex items-center gap-4">
+                <!-- HITL Bell -->
+                {% set pr_count = pending_reviews|length if pending_reviews is defined and pending_reviews is iterable
+                and
+                pending_reviews is not string else (pending_reviews if pending_reviews is defined and pending_reviews is
+                number else 0)
+                %}
+                {% if pr_count > 0 %}
+                <a href="{{ url_for('review.review_queue') }}"
+                    class="relative text-gray-400 hover:text-white transition-colors">
+                    <i class="fas fa-bell text-lg"></i>
+                    <span
+                        class="absolute -top-1 -right-1 w-4 h-4 bg-red-500 rounded-full text-[10px] text-white flex items-center justify-center">
+                        {{ pr_count }}
+                    </span>
+                </a>
+                {% else %}
+                <a href="{{ url_for('review.review_queue') }}" class="text-gray-600 hover:text-gray-400 transition-colors">
+                    <i class="fas fa-bell text-lg"></i>
+                </a>
+                {% endif %}
+                <span class="text-gray-500 text-sm">Z.Grader v1.0</span>
+            </div>
+        </header>
+
+        <!-- Page Content -->
+        <main class="flex-1 overflow-y-auto bg-surface-950 p-6">
+            <!-- Flash Messages -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+            <div class="mb-6 space-y-2">
+                {% for category, message in messages %}
+                <div class="flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium
+                    {% if category == 'success' %}bg-emerald-500/10 text-emerald-400 border border-emerald-500/20
+                    {% elif category == 'error' %}bg-red-500/10 text-red-400 border border-red-500/20
+                    {% elif category == 'warning' %}bg-amber-500/10 text-amber-400 border border-amber-500/20
+                    {% else %}bg-brand-500/10 text-brand-400 border border-brand-500/20{% endif %}">
+                    <i class="fas
+                        {% if category == 'success' %}fa-circle-check
+                        {% elif category == 'error' %}fa-circle-xmark
+                        {% elif category == 'warning' %}fa-triangle-exclamation
+                        {% else %}fa-circle-info{% endif %}"></i>
+                    {{ message }}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% endwith %}
+
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</body>
+
+</html>

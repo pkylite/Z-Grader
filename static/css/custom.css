@@ -1,0 +1,75 @@
+/* Z.Grader Custom CSS — minimal Tailwind overrides */
+
+/* Scrollbar styling for dark theme */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: #11111b;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #313244;
+    border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #45475a;
+}
+
+/* Smooth transitions on HTMX swaps */
+.htmx-swapping {
+    opacity: 0;
+    transition: opacity 200ms ease-out;
+}
+
+/* Loading spinner for HTMX requests */
+.htmx-indicator {
+    display: none;
+}
+
+.htmx-request .htmx-indicator {
+    display: inline-block;
+}
+
+.htmx-request.htmx-indicator {
+    display: inline-block;
+}
+
+/* Code blocks in feedback */
+pre,
+code {
+    font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+}
+
+/* Line clamp utility */
+.line-clamp-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+/* File drop zone animation */
+@keyframes pulse-border {
+
+    0%,
+    100% {
+        border-color: rgba(99, 102, 241, 0.5);
+    }
+
+    50% {
+        border-color: rgba(99, 102, 241, 1);
+    }
+}
+
+.drop-active {
+    animation: pulse-border 1.5s ease-in-out infinite;
+}
+
+/* Radio button styling for review actions */
+input[type="radio"]:checked+div {
+    border-width: 2px;
+}

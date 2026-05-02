@@ -1,0 +1,50 @@
+{
+  "exam_id": "CYS701-2025-S2",
+  "tasks": {
+    "T1": {
+      "reference_config": "#!/bin/bash\n# Firewall Configuration for Web Server\n# Policy: Deny all inbound except SSH from mgmt subnet and HTTPS\n# Author: Expected Solution\n\n# Flush existing rules\niptables -F\niptables -X\n\n# 1. Default policies - deny all inbound, allow outbound\niptables -P INPUT DROP\niptables -P FORWARD DROP\niptables -P OUTPUT ACCEPT\n\n# 2. Allow loopback interface (essential for local services)\niptables -A INPUT -i lo -j ACCEPT\n\n# 3. Allow established and related connections (stateful inspection)\niptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT\n\n# 4. Allow SSH from management subnet only\niptables -A INPUT -p tcp -s 10.0.1.0/24 --dport 22 -m conntrack --ctstate NEW -j ACCEPT\n\n# 5. Allow HTTPS from any source (public web server)\niptables -A INPUT -p tcp --dport 443 -m conntrack --ctstate NEW -j ACCEPT\n\n# 6. Log all dropped packets for forensic analysis\niptables -A INPUT -j LOG --log-prefix \"DROPPED: \" --log-level 4\n\n# 7. Final DROP (explicit, though policy handles this)\niptables -A INPUT -j DROP\n",
+      "key_checks": [
+        "Default policy DROP on INPUT and FORWARD",
+        "conntrack ESTABLISHED,RELATED before specific allows",
+        "SSH restricted to 10.0.1.0/24",
+        "HTTPS open to any source",
+        "LOG rule present with prefix",
+        "Loopback interface allowed",
+        "Comments explaining security rationale"
+      ]
+    },
+    "T2": {
+      "reference_config": "# Suricata Rules - Expected Solution\n# CYS701-2025-S2\n\n# Rule 1: SQL Injection Detection in HTTP URIs\nalert http any any -> $HOME_NET any (\n    msg:\"ET WEB SQL Injection Attempt in URI\";\n    flow:established,to_server;\n    http.uri; content:\"UNION\"; nocase; \n    content:\"SELECT\"; nocase; distance:0;\n    pcre:\"/union.*select|or\\s+1\\s*=\\s*1|--\\s*$/i\";\n    classtype:web-application-attack;\n    sid:2025001; rev:1;\n)\n\n# Alternative broader SQLi rule\nalert http any any -> $HOME_NET any (\n    msg:\"ET WEB Possible SQL Injection in URI\";\n    flow:established,to_server;\n    http.uri; pcre:\"/(union.*select|or\\s+1\\s*=\\s*1|drop\\s+table|insert\\s+into|--\\s*$)/i\";\n    classtype:web-application-attack;\n    sid:2025002; rev:1;\n)\n\n# Rule 2: Malware DNS Beacon to evil-c2.attacker.com\nalert dns any any -> any any (\n    msg:\"ET TROJAN DNS Beacon to evil-c2.attacker.com\";\n    dns.query; content:\"evil-c2.attacker.com\";\n    nocase;\n    classtype:trojan-activity;\n    sid:2025003; rev:1;\n)\n\n# Rule 3: SSH Brute Force Detection\nalert ssh any any -> $HOME_NET 22 (\n    msg:\"ET SCAN SSH Brute Force Attempt\";\n    flow:established,to_server;\n    ssh.software; content:\"SSH\";\n    detection_filter:track by_src, count 5, seconds 60;\n    classtype:attempted-admin;\n    sid:2025004; rev:1;\n)\n",
+      "key_checks": [
+        "SQLi rule uses http.uri keyword with nocase and pcre",
+        "DNS rule uses dns.query keyword with content match",
+        "SSH brute force uses detection_filter (or threshold) with count 5, seconds 60",
+        "All rules have unique sid, rev, and classtype",
+        "Flow direction set correctly (to_server for inbound detection)"
+      ]
+    },
+    "T3": {
+      "reference_config": "#!/usr/bin/env python3\n\"\"\"Apache Log Analyzer - Detects SQL injection attempts and analyzes traffic patterns.\n\nParses Apache Combined Log Format and produces JSON report with:\n- HTTP method distribution\n- Top requesting IPs  \n- SQL injection attempt detection\n\"\"\"\n\nimport argparse\nimport json\nimport re\nimport sys\nfrom collections import Counter\nfrom pathlib import Path\nfrom typing import Dict, List, Optional\n\n\n# Apache Combined Log Format regex\nLOG_PATTERN = re.compile(\n    r'(?P<ip>\\d+\\.\\d+\\.\\d+\\.\\d+)\\s+'\n    r'(?P<ident>\\S+)\\s+'\n    r'(?P<user>\\S+)\\s+'\n    r'\\[(?P<time>[^\\]]+)\\]\\s+'\n    r'\"(?P<method>\\w+)\\s+(?P<uri>\\S+)\\s+(?P<proto>[^\"]+)\"\\s+'\n    r'(?P<status>\\d+)\\s+(?P<size>\\S+)'\n)\n\n# SQL injection detection patterns\nSQLI_PATTERNS = re.compile(\n    r'(union.*select|or\\s+1\\s*=\\s*1|drop\\s+table|'\n    r'insert\\s+into|--\\s*$|;\\s*--|char\\s*\\(|0x[0-9a-f]{6,})',\n    re.IGNORECASE\n)\n\n\ndef parse_log(filepath: str) -> List[Dict]:\n    \"\"\"Parse Apache log file and return list of log entries.\"\"\"\n    entries = []\n    try:\n        with open(filepath, 'r') as f:\n            for line_num, line in enumerate(f, 1):\n                match = LOG_PATTERN.match(line.strip())\n                if match:\n                    entries.append(match.groupdict())\n    except FileNotFoundError:\n        print(f\"Error: File '{filepath}' not found.\", file=sys.stderr)\n        sys.exit(1)\n    except PermissionError:\n        print(f\"Error: Permission denied reading '{filepath}'.\", file=sys.stderr)\n        sys.exit(1)\n    return entries\n\n\ndef count_methods(entries: List[Dict]) -> Dict[str, int]:\n    \"\"\"Count requests per HTTP method.\"\"\"\n    return dict(Counter(e.get('method', 'UNKNOWN') for e in entries))\n\n\ndef get_top_ips(entries: List[Dict], n: int = 10) -> List[Dict[str, object]]:\n    \"\"\"Get top N IPs by request count.\"\"\"\n    ip_counts = Counter(e.get('ip', '') for e in entries)\n    return [\n        {\"ip\": ip, \"count\": count}\n        for ip, count in ip_counts.most_common(n)\n    ]\n\n\ndef detect_sqli(entries: List[Dict]) -> List[Dict[str, str]]:\n    \"\"\"Detect potential SQL injection attempts in request URIs.\"\"\"\n    attempts = []\n    for entry in entries:\n        uri = entry.get('uri', '')\n        if SQLI_PATTERNS.search(uri):\n            attempts.append({\n                \"ip\": entry.get('ip', ''),\n                \"uri\": uri,\n                \"time\": entry.get('time', ''),\n            })\n    return attempts\n\n\ndef main() -> None:\n    \"\"\"Main entry point.\"\"\"\n    parser = argparse.ArgumentParser(\n        description='Analyze Apache access logs for security threats'\n    )\n    parser.add_argument(\n        'logfile',\n        help='Path to Apache access log file'\n    )\n    args = parser.parse_args()\n    \n    entries = parse_log(args.logfile)\n    \n    if not entries:\n        print(json.dumps({\"error\": \"No log entries found\"}, indent=2))\n        sys.exit(0)\n    \n    result = {\n        \"method_counts\": count_methods(entries),\n        \"top_ips\": get_top_ips(entries),\n        \"sqli_attempts\": detect_sqli(entries),\n    }\n    \n    print(json.dumps(result, indent=2))\n\n\nif __name__ == '__main__':\n    main()\n",
+      "key_checks": [
+        "Uses argparse with logfile positional argument",
+        "FileNotFoundError handled in parse_log()",
+        "regex for Apache Combined Log Format",
+        "SQLi detection with UNION, SELECT, OR 1=1 patterns",
+        "Counter.most_common(10) for top IPs",
+        "json.dumps output with all 3 required keys",
+        "Type hints present (List[Dict], -> None)",
+        "Docstrings on all functions"
+      ]
+    },
+    "T4": {
+      "reference_config": "Network Forensics Analysis - Expected Answers\n=============================================\n\n1. Compromised Host IP Address\n-------------------------------\nThe compromised host is 192.168.1.105.\n\nEvidence: This host initiates outbound connections to multiple suspicious \nexternal IPs, makes unusually long DNS queries (subdomain length >30 chars), \nand has the highest volume of DNS traffic in the capture. No other internal \nhost exhibits this pattern.\n\n2. External IP Addresses\n-------------------------\nThe compromised host (192.168.1.105) communicated with:\n- 45.33.32.156 (TCP/443) - C2 server hosting malicious infrastructure\n- 91.189.88.142 (TCP/80) - Secondary C2 channel  \n- 104.244.42.65 (UDP/53) - DNS resolver used for exfiltration queries\n\n3. DNS Exfiltration Domain\n---------------------------\nDomain: dataexfil.attacker-c2.net\n\nEvidence: DNS queries to this domain contain abnormally long subdomains \n(e.g., a3F4b8cD9e1F2g3H4i5J6k7L8.dataexfil.attacker-c2.net) consistent \nwith encoded data being appended as subdomain labels. Each query carries \napproximately 30-40 bytes of exfiltrated data in the subdomain. The pattern \nshows regular beaconing every 3-5 seconds.\n\n4. Volume of DNS Exfiltration\n------------------------------\nApproximate bytes exfiltrated: ~14,200 bytes\n\nCalculation method:\n- Total DNS queries to dataexfil.attacker-c2.net: 356\n- Average encoded data per query subdomain: ~40 bytes\n- Raw data per query (Base32 decoded): ~25 bytes\n- Total: 356 queries \u00d7 25 bytes \u2248 8,900 bytes raw data\n- Including overhead and TXT response data: ~14,200 bytes total DNS payload\n\n5. Malware Classification\n---------------------------\nClassification: DNS Tunneling Trojan / RAT (Remote Access Trojan)\n\nSupporting evidence:\n1. DNS tunneling: Long, encoded subdomain queries to a single domain \n   indicate data encoding and exfiltration via DNS protocol\n2. C2 beaconing: Regular interval HTTPS connections to 45.33.32.156 \n   suggest command-and-control check-in behavior\n3. Multi-protocol: Use of both HTTPS (TCP/443) for C2 and DNS for \n   exfiltration indicates a sophisticated, multi-channel implant\n4. Evasion: DNS exfiltration bypasses typical HTTP/HTTPS monitoring \n   and can traverse restrictive firewalls that allow DNS (UDP/53)\n5. The traffic pattern is consistent with known DNS exfiltration tools \n   such as dnscat2, iodine, or Cobalt Strike's DNS beacon\n",
+      "key_checks": [
+        "192.168.1.105 identified as compromised host",
+        "3 external IPs listed with context",
+        "dataexfil.attacker-c2.net identified as exfil domain",
+        "Volume estimated with calculation method shown",
+        "Classified as DNS tunneling trojan/RAT with 5 supporting points"
+      ]
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}File Too Large — Z.Grader{% endblock %}
+{% block page_title %}413{% endblock %}
+{% block content %}
+<div class="flex flex-col items-center justify-center py-20">
+    <div class="text-8xl font-black text-amber-500/30 mb-4">413</div>
+    <p class="text-gray-400 text-lg mb-2">The file you uploaded is too large.</p>
+    <p class="text-gray-600 text-sm mb-6">Maximum allowed size: {{ max_mb }}MB</p>
+    <a href="{{ url_for('grading.grade') }}"
+        class="px-6 py-3 bg-brand-600 hover:bg-brand-700 text-white font-medium rounded-xl transition-colors">
+        Try Again
+    </a>
+</div>
+{% endblock %}

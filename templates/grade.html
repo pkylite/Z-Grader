@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% block title %}Grade — Z.Grader{% endblock %}
+{% block page_title %}Grade Submissions{% endblock %}
+
+{% block content %}
+<div class="space-y-6" x-data="{ dragging: false }">
+
+    <!-- ─── Upload Area ─── -->
+    <div class="bg-surface-800 rounded-xl border border-gray-800 p-8">
+        <h2 class="text-white font-semibold text-lg mb-1">Upload Student Submissions</h2>
+        <p class="text-gray-500 text-sm mb-6">
+            Each ZIP file should follow the naming convention:
+            <code class="text-brand-400 bg-brand-600/10 px-1.5 py-0.5 rounded">StudentID_Surname.zip</code>
+        </p>
+
+        <!-- Drag & Drop Zone -->
+        <form method="POST" action="{{ url_for('grading.grade') }}" enctype="multipart/form-data" id="upload-form">
+            <div @dragover.prevent="dragging = true" @dragleave.prevent="dragging = false"
+                @drop.prevent="dragging = false"
+                :class="dragging ? 'border-brand-500 bg-brand-600/5' : 'border-gray-700 bg-surface-850'"
+                class="border-2 border-dashed rounded-xl p-12 text-center transition-colors cursor-pointer"
+                onclick="document.getElementById('file-input').click()">
+                <input type="file" id="file-input" name="student_zip" accept=".zip" class="hidden"
+                    onchange="document.getElementById('upload-form').submit()">
+                <div class="flex flex-col items-center gap-3">
+                    <div class="w-16 h-16 rounded-full bg-brand-600/10 flex items-center justify-center">
+                        <i class="fas fa-cloud-arrow-up text-brand-400 text-2xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-white font-medium">
+                            Drop your ZIP file here, or <span class="text-brand-400">browse</span>
+                        </p>
+                        <p class="text-gray-500 text-sm mt-1">ZIP files only, max 50 MB</p>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- ─── Or: Batch Grade All Uploaded ─── -->
+    {% if uploaded_files %}
+    <div class="bg-surface-800 rounded-xl border border-gray-800 p-6">
+        <div class="flex items-center justify-between">
+            <div>
+                <h3 class="text-white font-semibold">Batch Grade All Uploaded Files</h3>
+                <p class="text-gray-500 text-sm mt-1">
+                    {{ uploaded_files|length }} file(s) ready:
+                    {% for f in uploaded_files[:5] %}
+                    <span class="text-gray-400">{{ f.name }}</span>{{ "," if not loop.last }}
+                    {% endfor %}
+                    {% if uploaded_files|length > 5 %} and {{ uploaded_files|length - 5 }} more{% endif %}
+                </p>
+            </div>
+            <form method="POST" action="{{ url_for('grading.grade') }}">
+                <input type="hidden" name="action" value="batch">
+                <button type="submit"
+                    class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition-colors flex items-center gap-2">
+                    <i class="fas fa-play"></i> Grade All
+                </button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- ─── Active Grading Progress ─── -->
+    {% if job_id %}
+    <div class="bg-surface-800 rounded-xl border border-gray-800 p-6"
+        hx-get="{{ url_for('grading.grade_progress_poll', job_id=job_id) }}" hx-trigger="every 2s" hx-swap="innerHTML">
+        {% include 'partials/grading_progress.html' %}
+    </div>
+    {% elif active_jobs %}
+    <div class="bg-surface-800 rounded-xl border border-gray-800 p-6">
+        <h3 class="text-white font-semibold mb-4">Active Grading Jobs</h3>
+        {% for jid, j in active_jobs.items() %}
+        <div class="flex items-center gap-4 py-2" hx-get="{{ url_for('grading.grade_progress_poll', job_id=jid) }}"
+            hx-trigger="every 2s" hx-swap="innerHTML">
+            {% include 'partials/grading_progress.html' %}
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- ─── Previously Uploaded Files ─── -->
+    {% if uploaded_files and not job_id %}
+    <div class="bg-surface-800 rounded-xl border border-gray-800 overflow-hidden">
+        <div class="px-6 py-4 border-b border-gray-800">
+            <h3 class="text-white font-semibold">Uploaded Files</h3>
+        </div>
+        <div class="divide-y divide-gray-800">
+            {% for f in uploaded_files %}
+            <div class="px-6 py-3 flex items-center justify-between hover:bg-gray-800/50 transition-colors">
+                <div class="flex items-center gap-3">
+                    <i class="fas fa-file-zipper text-brand-400"></i>
+                    <span class="text-gray-300 text-sm">{{ f.name }}</span>
+                    <span class="text-gray-600 text-xs">{{ (f.stat().st_size / 1024)|round|int }} KB</span>
+                </div>
+                <form method="POST" action="{{ url_for('grading.grade') }}">
+                    <input type="hidden" name="student_zip" value="">
+                    <button type="submit" class="text-brand-400 hover:text-brand-300 text-sm transition-colors">
+                        <i class="fas fa-play mr-1"></i> Grade
+                    </button>
+                </form>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}

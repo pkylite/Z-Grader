@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block title %}Plagiarism Check — Z.Grader{% endblock %}
+{% block page_title %}Plagiarism Check{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <div class="flex items-center justify-between">
+        <div>
+            <h2 class="text-white font-semibold text-lg">Cross-Reference Similarity</h2>
+            <p class="text-gray-500 text-sm mt-1">
+                Embedding-based comparison of all submissions in the cohort
+            </p>
+        </div>
+        <form method="POST" action="{{ url_for('main.run_plagiarism') }}">
+            <button type="submit"
+                class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition-colors flex items-center gap-2">
+                <i class="fas fa-magnifying-glass"></i> Run Similarity Check
+            </button>
+        </form>
+    </div>
+
+    {% if similarity %}
+    <!-- Summary Cards -->
+    <div class="grid grid-cols-3 gap-4">
+        <div class="bg-surface-800 rounded-xl p-5 border border-gray-800">
+            <p class="text-gray-500 text-xs uppercase tracking-wider">Students Compared</p>
+            <p class="text-2xl font-bold text-white mt-1">{{ similarity.total_students }}</p>
+        </div>
+        <div class="bg-surface-800 rounded-xl p-5 border border-red-500/20">
+            <p class="text-gray-500 text-xs uppercase tracking-wider">High Risk Pairs</p>
+            <p class="text-2xl font-bold text-red-400 mt-1">{{ similarity.summary.high_risk }}</p>
+            <p class="text-gray-500 text-xs mt-1">Similarity ≥ 95%</p>
+        </div>
+        <div class="bg-surface-800 rounded-xl p-5 border border-amber-500/20">
+            <p class="text-gray-500 text-xs uppercase tracking-wider">Medium Risk Pairs</p>
+            <p class="text-2xl font-bold text-amber-400 mt-1">{{ similarity.summary.medium_risk }}</p>
+            <p class="text-gray-500 text-xs mt-1">Similarity 85–95%</p>
+        </div>
+    </div>
+
+    <!-- Flagged Pairs -->
+    {% if similarity.flagged_pairs %}
+    <div class="bg-surface-800 rounded-xl border border-gray-800 overflow-hidden">
+        <div class="px-6 py-4 border-b border-gray-800">
+            <h3 class="text-white font-semibold">Flagged Pairs</h3>
+        </div>
+        <div class="divide-y divide-gray-800">
+            {% for pair in similarity.flagged_pairs %}
+            <div class="px-6 py-4 flex items-center justify-between
+                {% if pair.similarity >= 0.95 %}bg-red-500/5{% else %}bg-amber-500/5{% endif %}">
+                <div class="flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-lg flex items-center justify-center
+                        {% if pair.similarity >= 0.95 %}bg-red-600/20{% else %}bg-amber-600/20{% endif %}">
+                        <span class="text-lg font-bold
+                            {% if pair.similarity >= 0.95 %}text-red-400{% else %}text-amber-400{% endif %}">
+                            {{ "%.0f"|format(pair.similarity * 100) }}%
+                        </span>
+                    </div>
+                    <div>
+                        <p class="text-white text-sm font-medium">
+                            {{ pair.student_a }} <i class="fas fa-arrows-left-right text-gray-600 mx-2"></i> {{
+                            pair.student_b }}
+                        </p>
+                        {% if pair.flagged_tasks %}
+                        <p class="text-gray-500 text-xs mt-0.5">
+                            Matching tasks: {{ pair.flagged_tasks | join(", ") }}
+                        </p>
+                        {% endif %}
+                    </div>
+                </div>
+                <span class="text-xs font-medium px-2.5 py-1 rounded-full
+                    {% if pair.similarity >= 0.95 %}bg-red-500/10 text-red-400
+                    {% else %}bg-amber-500/10 text-amber-400{% endif %}">
+                    {% if pair.similarity >= 0.95 %}HIGH RISK{% else %}MEDIUM RISK{% endif %}
+                </span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% else %}
+    <div class="bg-surface-800 rounded-xl border border-gray-800 p-12 text-center">
+        <i class="fas fa-fingerprint text-emerald-400 text-4xl mb-3"></i>
+        <p class="text-gray-400">No suspicious similarity detected. All pairs are below the 85% threshold.</p>
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div class="bg-surface-800 rounded-xl border border-gray-800 p-12 text-center">
+        <i class="fas fa-fingerprint text-gray-600 text-4xl mb-3"></i>
+        <p class="text-gray-500">No similarity data yet. Grade a batch of submissions, then run a check.</p>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}

@@ -1,0 +1,65 @@
+version: "3.9"
+
+services:
+  zgrader:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: zgrader
+    restart: unless-stopped
+    ports:
+      - "${ZGRADER_PORT:-5000}:5000"
+    environment:
+      - ZGRADER_ENV=production
+      - ZGRADER_SECRET_KEY=${ZGRADER_SECRET_KEY}
+      - ZGRADER_HOST=0.0.0.0
+      - ZGRADER_PORT=5000
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - DATABASE_URL=postgresql://zgrader:${POSTGRES_PASSWORD}@postgres:5432/zgrader
+      - ZGRADER_LLM_MODEL=${ZGRADER_LLM_MODEL:-gpt-4o}
+      - ZGRADER_LLM_TEMPERATURE=0.0
+    volumes:
+      - zgrader_uploads:/app/uploads
+      - zgrader_results:/app/results
+      - zgrader_config:/app/config
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - zgrader-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: zgrader-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: zgrader
+      POSTGRES_USER: zgrader
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - zgrader_pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - zgrader-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zgrader"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  zgrader_uploads:
+  zgrader_results:
+  zgrader_config:
+  zgrader_pgdata:
+
+networks:
+  zgrader-network:
+    driver: bridge

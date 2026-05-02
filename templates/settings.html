@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+
+{% block title %}Settings — Z.Grader{% endblock %}
+{% block page_title %}Settings{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl space-y-6">
+
+    <form method="POST" class="space-y-6">
+
+        <!-- LLM Configuration -->
+        <div class="bg-surface-800 rounded-xl border border-gray-800 p-6 space-y-4">
+            <h3 class="text-white font-semibold flex items-center gap-2">
+                <i class="fas fa-microchip text-brand-400"></i> LLM Configuration
+            </h3>
+
+            {% set llm = settings.get('llm', {}) %}
+            {% set grading = settings.get('grading', {}) %}
+            {% set security = settings.get('security', {}) %}
+            {% set hitl = settings.get('hitl', {}) %}
+
+            <div>
+                <label class="text-gray-400 text-sm font-medium block mb-2">Model</label>
+                <select name="model"
+                    class="w-full bg-surface-850 border border-gray-700 rounded-lg px-4 py-2.5 text-white text-sm focus:outline-none focus:border-brand-500">
+                    <option value="gpt-4o" {% if llm.get('model')=='gpt-4o' %}selected{% endif %}>
+                        GPT-4o (Recommended — best accuracy + vision)
+                    </option>
+                    <option value="gpt-4o-mini" {% if llm.get('model')=='gpt-4o-mini' %}selected{% endif %}>
+                        GPT-4o-mini (Faster, lower cost)
+                    </option>
+                    <option value="gpt-4-turbo" {% if llm.get('model')=='gpt-4-turbo' %}selected{% endif %}>
+                        GPT-4 Turbo (Legacy)
+                    </option>
+                </select>
+            </div>
+
+            <div>
+                <label class="text-gray-400 text-sm font-medium block mb-2">
+                    Temperature: <span class="text-brand-400" id="temp-display">{{ llm.get('temperature', 0.0) }}</span>
+                </label>
+                <input type="range" name="temperature" min="0" max="0.3" step="0.1"
+                    value="{{ llm.get('temperature', 0.0) }}" class="w-full accent-brand-500"
+                    oninput="document.getElementById('temp-display').textContent = this.value">
+                <p class="text-gray-600 text-xs mt-1">0.0 = fully deterministic (recommended). Do not increase beyond
+                    0.1.</p>
+            </div>
+
+            <div>
+                <label class="text-gray-400 text-sm font-medium block mb-2">Grading Passes</label>
+                <select name="grading_passes"
+                    class="w-full bg-surface-850 border border-gray-700 rounded-lg px-4 py-2.5 text-white text-sm focus:outline-none focus:border-brand-500">
+                    <option value="1" {% if llm.get('grading_passes', 2)==1 %}selected{% endif %}>
+                        Single Pass (faster, less accurate)
+                    </option>
+                    <option value="2" {% if llm.get('grading_passes', 2)==2 %}selected{% endif %}>
+                        Two Passes — Scorer + Reviewer (recommended)
+                    </option>
+                </select>
+                <p class="text-gray-600 text-xs mt-1">Two-pass mode has a second LLM call audit the first pass's scores.
+                </p>
+            </div>
+        </div>
+
+        <!-- Grading Configuration -->
+        <div class="bg-surface-800 rounded-xl border border-gray-800 p-6 space-y-4">
+            <h3 class="text-white font-semibold flex items-center gap-2">
+                <i class="fas fa-sliders text-brand-400"></i> Grading Configuration
+            </h3>
+
+            <div>
+                <label class="text-gray-400 text-sm font-medium block mb-2">
+                    Confidence Threshold (flag for review below this)
+                </label>
+                <input type="number" name="confidence_threshold"
+                    value="{{ grading.get('confidence_threshold_low', 0.6) }}" step="0.05" min="0.3" max="0.9" class="w-32 bg-surface-850 border border-gray-700 rounded-lg px-4 py-2.5 text-white text-sm text-center
+                              focus:outline-none focus:border-brand-500">
+                <p class="text-gray-600 text-xs mt-1">Tasks graded with confidence below this value are automatically
+                    queued for human review.</p>
+            </div>
+
+            <div>
+                <label class="text-gray-400 text-sm font-medium block mb-2">
+                    Pass 2 Discrepancy Threshold (points)
+                </label>
+                <input type="number" name="discrepancy_threshold"
+                    value="{{ grading.get('pass2_discrepancy_threshold', 3) }}" step="0.5" min="1" max="10" class="w-32 bg-surface-850 border border-gray-700 rounded-lg px-4 py-2.5 text-white text-sm text-center
+                              focus:outline-none focus:border-brand-500">
+                <p class="text-gray-600 text-xs mt-1">If Pass 1 and Pass 2 differ by more than this, the task is flagged
+                    for human review.</p>
+            </div>
+
+            <div class="flex items-center gap-3 py-2">
+                <div class="flex items-center h-5">
+                    <input type="checkbox" id="hitl-enabled" name="hitl_enabled" value="1" {% if hitl.get('enabled',
+                        True) %}checked{% endif %} class="w-4 h-4 accent-brand-500 rounded">
+                </div>
+                <label for="hitl-enabled" class="text-gray-300 text-sm">
+                    Enable Human-in-the-Loop review queue
+                </label>
+            </div>
+        </div>
+
+        <!-- Security -->
+        <div class="bg-surface-800 rounded-xl border border-gray-800 p-6 space-y-4">
+            <h3 class="text-white font-semibold flex items-center gap-2">
+                <i class="fas fa-shield-halved text-brand-400"></i> Security
+            </h3>
+
+            <div class="bg-surface-850 rounded-lg p-4 border border-gray-800">
+                <div class="flex items-start gap-3">
+                    <i class="fas fa-circle-info text-brand-400 mt-0.5"></i>
+                    <div class="text-gray-400 text-xs leading-relaxed">
+                        <p class="font-medium text-gray-300 mb-1">Injection Protection: Active</p>
+                        <p>All student inputs are sanitized before LLM processing. Two-tier detection flags suspicious
+                            content for human review without auto-redacting legitimate security answers.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <label class="text-gray-400 text-sm font-medium block mb-2">
+                    Injection Confidence Threshold
+                </label>
+                <input type="number" name="injection_threshold"
+                    value="{{ security.get('injection_confidence_threshold', 0.7) }}" step="0.05" min="0.5" max="1.0"
+                    class="w-32 bg-surface-850 border border-gray-700 rounded-lg px-4 py-2.5 text-white text-sm text-center
+                              focus:outline-none focus:border-brand-500">
+                <p class="text-gray-600 text-xs mt-1">Content flagged above this confidence level triggers HITL review.
+                </p>
+            </div>
+
+            <div>
+                <label class="text-gray-400 text-sm font-medium block mb-2">
+                    Max Input Length (characters per file)
+                </label>
+                <input type="number" name="max_input_length" value="{{ security.get('max_input_length', 100000) }}"
+                    step="10000" min="10000" max="1000000" class="w-40 bg-surface-850 border border-gray-700 rounded-lg px-4 py-2.5 text-white text-sm text-center
+                              focus:outline-none focus:border-brand-500">
+            </div>
+        </div>
+
+        <button type="submit"
+            class="w-full px-6 py-3 bg-brand-600 hover:bg-brand-700 text-white font-medium rounded-xl transition-colors">
+            Save Settings
+        </button>
+    </form>
+
+</div>
+{% endblock %}

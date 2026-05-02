@@ -1,0 +1,442 @@
+{
+  "exam_id": "CYS701-2025-S2",
+  "exam_title": "MSc Cybersecurity Practical Examination",
+  "level": "MSc",
+  "total_marks": 100,
+  "tasks": [
+    {
+      "task_id": "T1",
+      "title": "Linux Firewall Configuration (iptables)",
+      "max_points": 25,
+      "description": "Configure a stateful firewall on a Linux web server using iptables. The server must enforce the following policy:\n- Default DROP on INPUT and FORWARD chains\n- Allow OUTPUT by default\n- Allow loopback traffic\n- Allow established and related connections\n- Allow SSH (port 22) ONLY from management subnet 10.0.1.0/24\n- Allow HTTPS (port 443) from any source\n- Log all dropped packets with prefix 'DROPPED:'\n- Add comments explaining the security rationale for each rule block",
+      "criteria": [
+        {
+          "criterion_id": "T1-C1",
+          "label": "Default DROP policy",
+          "max_points": 5,
+          "scoring": {
+            "full": "Default INPUT and FORWARD policy set to DROP; OUTPUT ACCEPT",
+            "partial": "Default DROP on INPUT only, or correct policy but missing one chain",
+            "none": "No default DROP policy, or all chains set to ACCEPT"
+          },
+          "keywords_positive": [
+            "INPUT DROP",
+            "FORWARD DROP",
+            "Policy DROP",
+            "-P INPUT DROP",
+            "-P FORWARD DROP"
+          ],
+          "anti_patterns": [
+            {
+              "pattern": "iptables -P INPUT ACCEPT",
+              "penalty": -5,
+              "reason": "Insecure default policy on INPUT chain"
+            },
+            {
+              "pattern": "iptables -P FORWARD ACCEPT",
+              "penalty": -3,
+              "reason": "Insecure default policy on FORWARD chain"
+            }
+          ]
+        },
+        {
+          "criterion_id": "T1-C2",
+          "label": "Stateful inspection (ESTABLISHED,RELATED)",
+          "max_points": 6,
+          "scoring": {
+            "full": "ESTABLISHED,RELATED rule present using -m conntrack, placed before specific allow rules",
+            "partial": "ESTABLISHED,RELATED present but uses deprecated -m state, or placed after specific allow rules",
+            "none": "No stateful inspection rule; all rules are stateless"
+          },
+          "keywords_positive": [
+            "ESTABLISHED",
+            "RELATED",
+            "conntrack",
+            "--ctstate"
+          ],
+          "anti_patterns": [
+            {
+              "pattern": "No ESTABLISHED/RELATED while having generic ACCEPT rules",
+              "penalty": -4,
+              "reason": "Missing stateful inspection is a critical security gap"
+            }
+          ]
+        },
+        {
+          "criterion_id": "T1-C3",
+          "label": "SSH access restriction",
+          "max_points": 5,
+          "scoring": {
+            "full": "SSH (port 22) restricted to 10.0.1.0/24 only with -s flag",
+            "partial": "SSH rule present but source not restricted (open to all), or wrong subnet",
+            "none": "No SSH rule, or SSH on wrong port"
+          },
+          "keywords_positive": [
+            "--dport 22",
+            "-s 10.0.1.0/24",
+            "ssh"
+          ],
+          "anti_patterns": [
+            {
+              "pattern": "iptables -A INPUT -p tcp --dport 22 -j ACCEPT without -s restriction",
+              "penalty": -4,
+              "reason": "SSH open to all sources violates principle of least privilege"
+            }
+          ]
+        },
+        {
+          "criterion_id": "T1-C4",
+          "label": "HTTPS rule",
+          "max_points": 3,
+          "scoring": {
+            "full": "HTTPS (port 443) allowed from any source",
+            "partial": "HTTPS allowed but from restricted source (should be any for web server)",
+            "none": "No HTTPS rule"
+          },
+          "keywords_positive": [
+            "--dport 443",
+            "https"
+          ]
+        },
+        {
+          "criterion_id": "T1-C5",
+          "label": "Logging and documentation",
+          "max_points": 3,
+          "scoring": {
+            "full": "LOG rule for dropped packets with prefix; comments explaining policy rationale",
+            "partial": "LOG rule present but no comments, or comments but no LOG rule",
+            "none": "No logging and no comments"
+          },
+          "keywords_positive": [
+            "LOG",
+            "--log-prefix",
+            "DROPPED",
+            "#"
+          ]
+        },
+        {
+          "criterion_id": "T1-C6",
+          "label": "Loopback and best practices",
+          "max_points": 3,
+          "scoring": {
+            "full": "Loopback (lo) allowed; rule ordering correct (specific before generic); no overly permissive rules",
+            "partial": "Loopback present but minor ordering issue, or minor permissive rule",
+            "none": "No loopback rule; critical ordering error; or overly permissive rule"
+          },
+          "keywords_positive": [
+            "-i lo",
+            "loopback"
+          ]
+        }
+      ],
+      "required_files": [
+        "firewall_rules.sh"
+      ],
+      "notes_for_grader": "MSc level: penalize cargo-cult rules. Students must demonstrate understanding of WHY each rule exists."
+    },
+    {
+      "task_id": "T2",
+      "title": "Suricata IDS Rule Authoring",
+      "max_points": 25,
+      "description": "Write Suricata rules to detect the following threats:\n1. SQL injection attempts in HTTP URIs (detect common patterns like UNION SELECT, OR 1=1, --)\n2. A specific known malware beacon to evil-c2.attacker.com over DNS\n3. Brute-force SSH login attempts (more than 5 failed logins in 60 seconds)\n\nEach rule must include:\n- Appropriate msg field\n- sid and rev\n- Relevant classtype\n- Flow direction where applicable",
+      "criteria": [
+        {
+          "criterion_id": "T2-C1",
+          "label": "SQL injection detection rule",
+          "max_points": 8,
+          "scoring": {
+            "full": "Rule detects common SQLi patterns in HTTP URI with correct syntax, msg, sid, classtype, and flow",
+            "partial": "Rule present but missing some patterns, incorrect direction, or syntax errors",
+            "none": "No SQL injection rule, or fundamentally broken syntax"
+          },
+          "keywords_positive": [
+            "http.uri",
+            "UNION",
+            "SELECT",
+            "nocase",
+            "sid:",
+            "classtype:web-application-attack"
+          ],
+          "anti_patterns": [
+            {
+              "pattern": "alert tcp any any -> any any without http keyword",
+              "penalty": -3,
+              "reason": "Rule without HTTP-specific keywords will generate excessive false positives"
+            }
+          ]
+        },
+        {
+          "criterion_id": "T2-C2",
+          "label": "Malware DNS beacon detection",
+          "max_points": 7,
+          "scoring": {
+            "full": "Rule detects DNS query for evil-c2.attacker.com with correct dns keyword, msg, sid, classtype",
+            "partial": "Rule present but wrong DNS keyword, or missing classtype",
+            "none": "No malware beacon rule"
+          },
+          "keywords_positive": [
+            "dns.query",
+            "evil-c2.attacker.com",
+            "classtype:trojan-activity",
+            "sid:"
+          ]
+        },
+        {
+          "criterion_id": "T2-C3",
+          "label": "SSH brute-force detection",
+          "max_points": 7,
+          "scoring": {
+            "full": "Rule uses threshold/detection_filter to detect 5+ failed SSH logins in 60s with correct flow and msg",
+            "partial": "Rule detects SSH auth failure but without rate threshold, or wrong threshold values",
+            "none": "No brute-force rule, or fundamentally broken threshold syntax"
+          },
+          "keywords_positive": [
+            "threshold",
+            "detection_filter",
+            "ssh",
+            "Failed password",
+            "track by_src",
+            "classtype:attempted-admin"
+          ]
+        },
+        {
+          "criterion_id": "T2-C4",
+          "label": "Rule quality and completeness",
+          "max_points": 3,
+          "scoring": {
+            "full": "All rules have unique sids, correct rev, proper classtype, and flow direction",
+            "partial": "Minor issues with sid numbering or missing flow on one rule",
+            "none": "Multiple rules missing sid, duplicate sids, or no classtype on any rule"
+          },
+          "keywords_positive": [
+            "sid:",
+            "rev:",
+            "classtype:",
+            "flow:"
+          ]
+        }
+      ],
+      "required_files": [
+        "suricata_rules.rules"
+      ],
+      "notes_for_grader": "Suricata-specific syntax matters. Rules that would work in Snort but not Suricata should receive partial credit."
+    },
+    {
+      "task_id": "T3",
+      "title": "Python Log Analysis Script",
+      "max_points": 25,
+      "description": "Write a Python 3 script that parses an Apache access log and:\n1. Counts total requests per HTTP method (GET, POST, etc.)\n2. Identifies the top 10 IPs by request count\n3. Detects potential SQL injection attempts in the request URI\n4. Outputs results as JSON to stdout\n\nRequirements:\n- Use argparse for command-line arguments (input file path)\n- Handle file not found errors gracefully\n- Use regex for SQL injection detection\n- Output valid JSON with keys: method_counts, top_ips, sqli_attempts\n- Include docstrings and type hints",
+      "criteria": [
+        {
+          "criterion_id": "T3-C1",
+          "label": "Log parsing and method counting",
+          "max_points": 6,
+          "scoring": {
+            "full": "Correctly parses Apache log format; counts all HTTP methods accurately",
+            "partial": "Parses logs but misses some methods or has regex issues",
+            "none": "No log parsing or completely broken regex"
+          },
+          "keywords_positive": [
+            "re.compile",
+            "argparse",
+            "method_counts",
+            "GET",
+            "POST"
+          ]
+        },
+        {
+          "criterion_id": "T3-C2",
+          "label": "Top IPs identification",
+          "max_points": 5,
+          "scoring": {
+            "full": "Correctly identifies and sorts top 10 IPs by request count",
+            "partial": "IPs identified but not sorted, or wrong count limit",
+            "none": "No IP counting logic"
+          },
+          "keywords_positive": [
+            "Counter",
+            "most_common",
+            "top_ips"
+          ]
+        },
+        {
+          "criterion_id": "T3-C3",
+          "label": "SQL injection detection",
+          "max_points": 6,
+          "scoring": {
+            "full": "Regex detects common SQLi patterns; results stored in sqli_attempts list",
+            "partial": "SQLi detection present but patterns are too narrow or too broad",
+            "none": "No SQLi detection"
+          },
+          "keywords_positive": [
+            "sqli_attempts",
+            "UNION",
+            "SELECT",
+            "re.search",
+            "pattern"
+          ]
+        },
+        {
+          "criterion_id": "T3-C4",
+          "label": "Error handling and argparse",
+          "max_points": 4,
+          "scoring": {
+            "full": "argparse with input file argument; FileNotFoundError handled; script exits gracefully",
+            "partial": "argparse present but no error handling, or error handling but no argparse",
+            "none": "No argparse and no error handling"
+          },
+          "keywords_positive": [
+            "argparse",
+            "ArgumentParser",
+            "FileNotFoundError",
+            "try",
+            "except"
+          ]
+        },
+        {
+          "criterion_id": "T3-C5",
+          "label": "JSON output and code quality",
+          "max_points": 4,
+          "scoring": {
+            "full": "Valid JSON output with all required keys; docstrings; type hints; clean code structure",
+            "partial": "JSON output but missing a key, or has docstrings but no type hints",
+            "none": "No JSON output; no documentation; messy code"
+          },
+          "keywords_positive": [
+            "json.dumps",
+            "def ",
+            "-> ",
+            "\"\"\"",
+            "Dict",
+            "List"
+          ]
+        }
+      ],
+      "required_files": [
+        "log_analyzer.py"
+      ],
+      "notes_for_grader": "Python quality matters at MSc level. Penalize scripts that work but have poor structure, no error handling, or security issues in the analysis code itself."
+    },
+    {
+      "task_id": "T4",
+      "title": "PCAP Network Forensics Analysis",
+      "max_points": 25,
+      "description": "Analyze the provided PCAP file and answer the following in a text file:\n1. What is the IP address of the compromised host?\n2. List all unique external IP addresses the compromised host communicated with\n3. Identify the domain name used for DNS exfiltration (hint: look for unusually long subdomain queries)\n4. How many bytes were exfiltrated via DNS? (approximate)\n5. What type of malware is this traffic consistent with? Justify your answer.\n\nFormat your answers clearly with numbered headings.",
+      "pcap_extraction_rules": {
+        "protocol_hierarchy": true,
+        "tcp_conversations": true,
+        "dns_queries": true,
+        "http_requests": false,
+        "custom_extractions": [
+          {
+            "name": "long_dns_queries",
+            "display_filter": "dns.qry.name.len > 30",
+            "fields": [
+              "ip.src",
+              "ip.dst",
+              "dns.qry.name",
+              "dns.qry.name.len"
+            ],
+            "max_rows": 50
+          },
+          {
+            "name": "outbound_from_suspect",
+            "display_filter": "ip.src==192.168.1.105 && ip.dst != 192.168.1.0/24",
+            "fields": [
+              "ip.dst",
+              "tcp.dstport",
+              "udp.dstport"
+            ],
+            "max_rows": 100
+          }
+        ]
+      },
+      "criteria": [
+        {
+          "criterion_id": "T4-C1",
+          "label": "Identifying compromised host",
+          "max_points": 5,
+          "scoring": {
+            "full": "Correctly identifies 192.168.1.105 as the compromised host with supporting evidence",
+            "partial": "Identifies the host but with weak or no supporting evidence",
+            "none": "Wrong IP or no answer"
+          },
+          "keywords_positive": [
+            "192.168.1.105",
+            "compromised",
+            "infected"
+          ]
+        },
+        {
+          "criterion_id": "T4-C2",
+          "label": "External IP enumeration",
+          "max_points": 5,
+          "scoring": {
+            "full": "Lists all 3 external IPs (45.33.32.156, 91.189.88.142, 104.244.42.65) with context",
+            "partial": "Lists 1-2 external IPs or includes internal IPs in the list",
+            "none": "No external IPs identified"
+          },
+          "keywords_positive": [
+            "45.33.32.156",
+            "91.189.88.142",
+            "104.244.42.65"
+          ]
+        },
+        {
+          "criterion_id": "T4-C3",
+          "label": "DNS exfiltration domain",
+          "max_points": 6,
+          "scoring": {
+            "full": "Identifies dataexfil.attacker-c2.net as the exfil domain; explains the long subdomain pattern",
+            "partial": "Identifies the domain but without explanation of the technique",
+            "none": "Wrong domain or no answer"
+          },
+          "keywords_positive": [
+            "dataexfil.attacker-c2.net",
+            "DNS exfiltration",
+            "subdomain",
+            "tunnel"
+          ]
+        },
+        {
+          "criterion_id": "T4-C4",
+          "label": "Volume estimation",
+          "max_points": 4,
+          "scoring": {
+            "full": "Approximate byte count within 20% of actual (~14,200 bytes); shows calculation method",
+            "partial": "Attempted estimation but significantly off or no method shown",
+            "none": "No estimation provided"
+          },
+          "keywords_positive": [
+            "bytes",
+            "14",
+            "DNS TXT",
+            "response length"
+          ]
+        },
+        {
+          "criterion_id": "T4-C5",
+          "label": "Malware classification and justification",
+          "max_points": 5,
+          "scoring": {
+            "full": "Correctly classifies as DNS tunneling trojan/RAT with 3+ supporting observations",
+            "partial": "Correct classification with 1-2 supporting points, or wrong classification but good reasoning",
+            "none": "Wrong classification with no supporting evidence"
+          },
+          "keywords_positive": [
+            "DNS tunnel",
+            "trojan",
+            "RAT",
+            "exfiltration",
+            "C2",
+            "beacon"
+          ]
+        }
+      ],
+      "required_files": [
+        "forensics_answers.txt"
+      ],
+      "notes_for_grader": "The PCAP summary will be provided by the system. Grade based on reasoning quality, not exact numerical precision."
+    }
+  ]
+}

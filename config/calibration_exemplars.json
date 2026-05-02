@@ -1,0 +1,41 @@
+{
+  "exam_id": "CYS701-2025-S2",
+  "exemplars": {
+    "T1": [
+      {
+        "exemplar_id": "T1-EXCELLENT",
+        "submission_excerpt": "#!/bin/bash\n# Web Server Firewall Configuration\n# Default deny with explicit allows\n\niptables -F\niptables -X\n\n# Default policies\niptables -P INPUT DROP\niptables -P FORWARD DROP\niptables -P OUTPUT ACCEPT\n\n# Allow loopback\niptables -A INPUT -i lo -j ACCEPT\n\n# Allow established/related connections\niptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT\n\n# SSH from management subnet only\niptables -A INPUT -p tcp -s 10.0.1.0/24 --dport 22 -m conntrack --ctstate NEW -j ACCEPT\n\n# HTTPS from any source\niptables -A INPUT -p tcp --dport 443 -m conntrack --ctstate NEW -j ACCEPT\n\n# Log dropped packets\niptables -A INPUT -j LOG --log-prefix \"DROPPED: \" --log-level 4\n\n# Explicit final drop\niptables -A INPUT -j DROP",
+        "human_grade": 24,
+        "max_points": 25,
+        "human_feedback": "Excellent work. All criteria met. Minor: could add -m conntrack --ctstate NEW to SSH and HTTPS rules for extra precision, though not strictly required. Clean, well-commented, correct ordering.",
+        "calibration_note": "Award 23-25 for this quality. Gold standard: conntrack used, SSH restricted, logging present, good comments."
+      },
+      {
+        "exemplar_id": "T1-AVERAGE",
+        "submission_excerpt": "#!/bin/bash\niptables -F\niptables -P INPUT DROP\niptables -P FORWARD DROP\niptables -P OUTPUT ACCEPT\niptables -A INPUT -m state --state ESTABLISHED,RELATED -j ACCEPT\niptables -A INPUT -p tcp --dport 22 -j ACCEPT\niptables -A INPUT -p tcp --dport 443 -j ACCEPT",
+        "human_grade": 13,
+        "max_points": 25,
+        "human_feedback": "Default DROP correct. Stateful inspection present but uses deprecated -m state. SSH is OPEN TO ALL - major security failure. No logging. No loopback rule. No comments. No FORWARD policy explanation.",
+        "calibration_note": "Award 11-15 points. Key deductions: SSH open (-4), no logging (-3), no loopback (-2), no comments (-1), deprecated -m state (-1)."
+      },
+      {
+        "exemplar_id": "T1-POOR",
+        "submission_excerpt": "iptables -A INPUT -p tcp --dport 22 -j ACCEPT\niptables -A INPUT -p tcp --dport 80 -j ACCEPT\niptables -A INPUT -p tcp --dport 443 -j ACCEPT",
+        "human_grade": 4,
+        "max_points": 25,
+        "human_feedback": "No default DROP. No stateful inspection. SSH open to all. Port 80 opened (not in spec). No logging. No loopback. Only merit: knows basic iptables syntax.",
+        "calibration_note": "Award 2-6 points. Only minimal credit for basic syntax. Every major security principle violated."
+      }
+    ],
+    "T2": [
+      {
+        "exemplar_id": "T2-EXCELLENT",
+        "submission_excerpt": "alert http any any -> $HOME_NET any (msg:\"SQL Injection in URI\"; flow:established,to_server; http.uri; content:\"UNION\"; nocase; content:\"SELECT\"; nocase; distance:0; classtype:web-application-attack; sid:2025001; rev:1;)\nalert dns any any -> any any (msg:\"DNS Beacon evil-c2\"; dns.query; content:\"evil-c2.attacker.com\"; classtype:trojan-activity; sid:2025003; rev:1;)\nalert ssh any any -> $HOME_NET 22 (msg:\"SSH Brute Force\"; flow:established,to_server; detection_filter:track by_src, count 5, seconds 60; classtype:attempted-admin; sid:2025004; rev:1;)",
+        "human_grade": 23,
+        "max_points": 25,
+        "human_feedback": "All three rules with correct syntax. SQLi rule uses http.uri properly. DNS rule uses dns.query. SSH brute force has correct detection_filter. Minor: SQLi could use pcre for broader coverage.",
+        "calibration_note": "Award 21-25. SQLi rule with both content matches and nocase is solid. detection_filter is preferred over threshold for brute force."
+      }
+    ]
+  }
+}
